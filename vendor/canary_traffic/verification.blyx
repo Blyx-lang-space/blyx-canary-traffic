@@ -1,0 +1,60 @@
+// Return zero on success or the one-based number of the first failed installation check.
+use std::cli;
+use canary_traffic;
+
+pub fn canary_traffic_verify_install() -> i64 {
+    let mut state = canary_traffic_start();
+    state = canary_traffic_step(state, "launch", 5.0);
+    if (canary_traffic_command(state)) != "apply_weight" { return 1; }
+    state = canary_traffic_step(state, "healthy", 5.0);
+    if (canary_traffic_command(state)) != "authorize_ramp" { return 2; }
+    state = canary_traffic_step(state, "ramp", 100.0);
+    if (canary_traffic_command(state)) != "apply_weight" { return 3; }
+    state = canary_traffic_step(state, "finish", 0.0);
+    if (canary_traffic_command(state)) != "reject" { return 4; }
+    state = canary_traffic_step(state, "healthy", 100.0);
+    if (canary_traffic_command(state)) != "authorize_ramp" { return 5; }
+    state = canary_traffic_step(state, "finish", 0.0);
+    if (canary_traffic_command(state)) != "retire_baseline" { return 6; }
+    if (len(canary_traffic_step([], "bad", 0.0))) != 0 { return 7; }
+    if (canary_traffic_command(canary_traffic_step(canary_traffic_start(), "unrecognized", 0.0))) != "reject" { return 8; }
+    if (len(canary_traffic_replay(args_new(), [1]))) != 0 { return 9; }
+    let mut events = args_new();
+    events = args_push(events, "launch");
+    events = args_push(events, "healthy");
+    events = args_push(events, "ramp");
+    events = args_push(events, "healthy");
+    events = args_push(events, "finish");
+    if (canary_traffic_command(canary_traffic_replay(events, [5, 5, 100, 100, 0]))) != "retire_baseline" { return 10; }
+    let branch_0 = canary_traffic_step([0, 0, 0], "launch", 1.0);
+    if (at(branch_0, 0) == 1.0 && at(branch_0, 1) == 1.0 && canary_traffic_command(branch_0) == "apply_weight") != true { return 11; }
+    let branch_1 = canary_traffic_step([1, 0, 0], "healthy", 0.0);
+    if (at(branch_1, 0) == 2.0 && at(branch_1, 1) == 0.0 && canary_traffic_command(branch_1) == "authorize_ramp") != true { return 12; }
+    let branch_2 = canary_traffic_step([1, 0, 0], "unhealthy", 0.0);
+    if (at(branch_2, 0) == 3.0 && at(branch_2, 1) == 0.0 && canary_traffic_command(branch_2) == "route_baseline") != true { return 13; }
+    let branch_3 = canary_traffic_step([2, 0, 0], "ramp", 1.0);
+    if (at(branch_3, 0) == 1.0 && at(branch_3, 1) == 1.0 && canary_traffic_command(branch_3) == "apply_weight") != true { return 14; }
+    let branch_4 = canary_traffic_step([2, 100, 0], "finish", 0.0);
+    if (at(branch_4, 0) == 4.0 && at(branch_4, 1) == 100.0 && canary_traffic_command(branch_4) == "retire_baseline") != true { return 15; }
+    0
+}
+
+// Describe a failing installation check without writing to standard output.
+pub fn canary_traffic_check_name(code: i64) -> str {
+    if code == 1 { return "launch 5.0: apply_weight"; }
+    if code == 2 { return "healthy 5.0: authorize_ramp"; }
+    if code == 3 { return "ramp 100.0: apply_weight"; }
+    if code == 4 { return "finish 0.0: reject"; }
+    if code == 5 { return "healthy 100.0: authorize_ramp"; }
+    if code == 6 { return "finish 0.0: retire_baseline"; }
+    if code == 7 { return "len(canary_traffic_step([], \"bad\", 0.0))"; }
+    if code == 8 { return "canary_traffic_command(canary_traffic_step(canary_traffic_start(), \"unrecognized\", 0.0))"; }
+    if code == 9 { return "len(canary_traffic_replay(args_new(), [1]))"; }
+    if code == 10 { return "canary_traffic_command(canary_traffic_replay(events, [5, 5, 100, 100, 0]))"; }
+    if code == 11 { return "at(branch_0, 0) == 1.0 && at(branch_0, 1) == 1.0 && canary_traffic_command(branch_0) == \"apply_weight\""; }
+    if code == 12 { return "at(branch_1, 0) == 2.0 && at(branch_1, 1) == 0.0 && canary_traffic_command(branch_1) == \"authorize_ramp\""; }
+    if code == 13 { return "at(branch_2, 0) == 3.0 && at(branch_2, 1) == 0.0 && canary_traffic_command(branch_2) == \"route_baseline\""; }
+    if code == 14 { return "at(branch_3, 0) == 1.0 && at(branch_3, 1) == 1.0 && canary_traffic_command(branch_3) == \"apply_weight\""; }
+    if code == 15 { return "at(branch_4, 0) == 4.0 && at(branch_4, 1) == 100.0 && canary_traffic_command(branch_4) == \"retire_baseline\""; }
+    ""
+}
